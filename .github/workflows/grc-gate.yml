@@ -1,5 +1,4 @@
 
-# .github/workflows/grc-gate.yml
 name: grc-gate
 
 on:
@@ -19,14 +18,19 @@ env:
 jobs:
   grc-gate:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -42,7 +46,13 @@ jobs:
       - name: Install tfsec
         run: |
           curl -fsSL https://github.com/aquasecurity/tfsec/releases/download/v1.28.14/tfsec-linux-amd64 \
-            -o /usr/local/bin/tfsec && chmod +x /usr/local/bin/tfsec
+            -o /usr/local/bin/tfsec
+          chmod +x /usr/local/bin/tfsec
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.2.4'
 
       - name: Terraform plan
         working-directory: ${{ env.TF_WORKING_DIR }}
@@ -50,7 +60,8 @@ jobs:
           terraform init -input=false
           terraform validate
           terraform plan -out=tfplan -input=false -no-color \
-            -var="project_name=cgep-lab" -var="environment=dev" | tee plan.txt
+            -var="project_name=cgep-lab" \
+            -var="environment=dev" | tee plan.txt
           terraform show -json tfplan > plan.json
 
       - name: Conftest policy gate
@@ -58,21 +69,31 @@ jobs:
         run: |
           mkdir -p evidence/lab-4-3
           EXIT=0
+
           {
             echo "["
             FIRST=1
-            for ns in compliance.sc28_aws compliance.ac3_aws compliance.cm6_aws ; do
+
+            for ns in compliance.sc28_aws compliance.ac3_aws compliance.cm6_aws; do
               [[ $FIRST -eq 1 ]] && FIRST=0 || printf ","
+
               set +e
-              OUT=$(conftest test --policy policies --namespace "$ns" --output=json "$TF_WORKING_DIR/plan.json")
+              OUT=$(conftest test \
+                --policy policies \
+                --namespace "$ns" \
+                --output=json \
+                "$TF_WORKING_DIR/plan.json")
               STATUS=$?
               set -e
+
               [[ $STATUS -eq 0 ]] || EXIT=1
               printf '%s' "$OUT"
             done
+
             echo
             echo "]"
           } > evidence/lab-4-3/conftest-results.json
+
           if [[ $EXIT -eq 0 ]]; then
             echo "conftest: PASS"
           else
@@ -84,22 +105,121 @@ jobs:
         id: tfsec
         if: always()
         run: |
-          tfsec "$TF_WORKING_DIR" --format sarif --out evidence/lab-4-3/tfsec.sarif || true
+          mkdir -p evidence/lab-4-3
+
+          tfsec "$TF_WORKING_DIR" \
+            --format sarif \
+            --out evidence/lab-4-3/tfsec.sarif || true
+
           tfsec "$TF_WORKING_DIR" --minimum-severity HIGH
 
       - name: Copy plan into evidence
         if: always()
         run: |
-          cp "$TF_WORKING_DIR"/plan.json evidence/lab-4-3/plan.json
-          cp "$TF_WORKING_DIR"/plan.txt evidence/lab-4-3/plan.txt
+          mkdir -p evidence/lab-4-3
+
+          if [[ -f "$TF_WORKING_DIR/plan.json" ]]; then
+            cp "$TF_WORKING_DIR/plan.json" evidence/lab-4-3/plan.json
+          fi
+
+          if [[ -f "$TF_WORKING_DIR/plan.txt" ]]; then
+            cp "$TF_WORKING_DIR/plan.txt" evidence/lab-4-3/plan.txt
+          fi
+
+      - name: Bundle, sign, and upload evidence
+        id: sign
+        if: always()
+        env:
+          VAULT: ${{ vars.EVIDENCE_VAULT }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$VAULT" ]]; then
+            echo "EVIDENCE_VAULT is not configured."
+            exit 1
+          fi
+
+          mkdir -p evidence/lab-4-3 evidence/lab-4-4
+
+          BUNDLE="evidence-${RUN_ID}-${SHA}.tar.gz"
+          KEY_PREFIX="runs/${RUN_ID}"
+          BUNDLE_KEY="${KEY_PREFIX}/${BUNDLE}"
+
+          echo "Creating evidence bundle..."
+          tar -czf "$BUNDLE" evidence/lab-4-3/
+
+          echo "Calculating SHA-256..."
+          sha256sum "$BUNDLE" | awk '{print $1}' > "${BUNDLE}.sha256"
+
+          echo "Signing evidence bundle with Cosign..."
+          cosign sign-blob \
+            --yes \
+            --bundle "${BUNDLE}.sig.bundle" \
+            "$BUNDLE"
+
+          echo "Uploading evidence bundle..."
+          aws s3 cp "$BUNDLE" "s3://${VAULT}/${BUNDLE_KEY}"
+
+          aws s3 cp "${BUNDLE}.sha256" \
+            "s3://${VAULT}/${BUNDLE_KEY}.sha256"
+
+          aws s3 cp "${BUNDLE}.sig.bundle" \
+            "s3://${VAULT}/${BUNDLE_KEY}.sig.bundle"
+
+          echo "Checking uploaded bundle version..."
+          VERSION_ID=$(aws s3api head-object \
+            --bucket "$VAULT" \
+            --key "$BUNDLE_KEY" \
+            --query VersionId \
+            --output text)
+
+          echo "Checking Object Lock retention..."
+          RETAIN_UNTIL=$(aws s3api get-object-retention \
+            --bucket "$VAULT" \
+            --key "$BUNDLE_KEY" \
+            --query 'Retention.RetainUntilDate' \
+            --output text)
+
+          if [[ -z "$RETAIN_UNTIL" || "$RETAIN_UNTIL" == "None" ]]; then
+            echo "ERROR: Object Lock retention was not applied."
+            exit 1
+          fi
+
+          cat > receipt.json <<EOF
+          {
+            "run_id": "${RUN_ID}",
+            "vault": "${VAULT}",
+            "bundle_key": "${BUNDLE_KEY}",
+            "version_id": "${VERSION_ID}",
+            "sha256": "$(cat "${BUNDLE}.sha256")",
+            "retention_until": "${RETAIN_UNTIL}",
+            "commit": "${SHA}"
+          }
+          EOF
+
+          echo "Uploading evidence receipt..."
+          aws s3 cp receipt.json \
+            "s3://${VAULT}/${KEY_PREFIX}/receipt.json"
+
+          cp receipt.json evidence/lab-4-4/receipt.json
+
+          echo "Evidence bundle signed, uploaded, and retention verified."
 
       - name: Upload evidence artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: grc-evidence-${{ github.run_id }}
-          path: evidence/lab-4-3/
+          path: |
+            evidence/lab-4-3/
+            evidence/lab-4-4/
+            evidence-*.tar.gz
+            evidence-*.tar.gz.sha256
+            evidence-*.tar.gz.sig.bundle
           retention-days: 90
+          if-no-files-found: warn
 
       - name: Comment on PR
         if: always() && github.event_name == 'pull_request'
@@ -110,7 +230,13 @@ jobs:
             ## GRC gate run #${{ github.run_id }}
 
             - Conftest: `${{ steps.conftest.outcome }}`
-            - tfsec:    `${{ steps.tfsec.outcome }}`
+            - tfsec: `${{ steps.tfsec.outcome }}`
+            - Evidence signing and upload: `${{ steps.sign.outcome }}`
             - Evidence: see workflow artifacts (`grc-evidence-${{ github.run_id }}`).
 
-            Lab 4.4 will sign this bundle with Cosign and upload it to the Object Lock vault.
+      - name: Enforce gate
+        if: always()
+        run: |
+          test "${{ steps.conftest.outcome }}" = "success" \
+            && test "${{ steps.tfsec.outcome }}" = "success" \
+            && test "${{ steps.sign.outcome }}" = "success"
