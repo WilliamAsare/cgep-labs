@@ -1,6 +1,5 @@
 # Terraform working files (never publish these)
 .terraform/
-.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -10,3 +9,7 @@ crash.log
 
 # OS noise
 .DS_Store
+
+# Keep only the AWS baseline provider lock file
+.terraform.lock.hcl
+!terraform/baselines/aws/.terraform.lock.hcl
