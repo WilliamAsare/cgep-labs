@@ -1,0 +1,15 @@
+Lab 5.4: GCP Security Services Baseline
+
+GitHub Actions workflow: gcp-wif-demo
+Run: #2
+Branch: main
+Commit: cdd62ca
+Status: SUCCESS
+
+Verified:
+- GitHub Actions authenticated to Google Cloud using Workload Identity Federation.
+- No service-account JSON key was required.
+- Google Cloud SDK setup completed.
+- Authentication verification step completed successfully.
+
+Note: A Node.js 20 deprecation warning was displayed but did not cause workflow failure.

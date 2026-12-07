@@ -78,3 +78,20 @@ does not belong to a Google Cloud Organization.
 
 The preventive controls remain documented in Terraform as designed
 controls, not applied controls.
+
+## 6. GitHub Actions WIF workflow verification
+
+The GitHub Actions workflow `gcp-wif-demo` was executed successfully.
+
+- Workflow run: #2
+- Branch: main
+- Commit: cdd62ca
+- Result: SUCCESS
+
+The workflow successfully authenticated to Google Cloud using
+Workload Identity Federation, configured the Google Cloud SDK,
+and verified the active authentication and project configuration.
+
+No service-account JSON key was used.
+
+Evidence: `evidence/lab-5-4/wif-workflow-run.txt`
