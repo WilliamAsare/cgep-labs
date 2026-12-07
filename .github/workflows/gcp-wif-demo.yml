@@ -22,4 +22,8 @@ jobs:
         with:
           project_id: cgep-grc-lab-2026
 
-      - run: gcloud storage ls
+      - name: Verify Google Cloud authentication
+        run: |
+          gcloud auth list
+          gcloud config get-value project
+          gcloud storage buckets list --project=cgep-grc-lab-2026
