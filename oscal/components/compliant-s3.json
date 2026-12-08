@@ -1,0 +1,136 @@
+{
+  "component-definition": {
+    "uuid": "d7944cc7-054b-4f7a-bbd0-1d9bb4ff0e6e",
+    "metadata": {
+      "title": "compliant-s3 module v1",
+      "last-modified": "2026-12-08T00:00:00.000000+00:00",
+      "version": "1.0.0",
+      "oscal-version": "1.2.1",
+      "parties": [
+        {
+          "uuid": "d575678a-58c2-4d09-8f80-3242964a2ae7",
+          "type": "organization",
+          "name": "CGE-P Lab"
+        }
+      ]
+    },
+    "components": [
+      {
+        "uuid": "0a7eb802-407f-4801-9618-e65b028a66d9",
+        "type": "software",
+        "title": "compliant-s3",
+        "description": "Reusable Terraform module for an AWS S3 primary bucket and dedicated access-log bucket. Implements server-side encryption, versioning, public access blocking, access logging, and compliance tags.",
+        "purpose": "Provide a compliant-by-default S3 infrastructure pattern.",
+        "responsible-roles": [
+          {
+            "role-id": "provider",
+            "party-uuids": [
+              "d575678a-58c2-4d09-8f80-3242964a2ae7"
+            ]
+          }
+        ],
+        "control-implementations": [
+          {
+            "uuid": "3ef68507-b59c-446a-a4bd-f236246c9355",
+            "source": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+            "description": "Implementation of selected NIST SP 800-53 Revision 5 controls by the compliant-s3 Terraform module.",
+            "implemented-requirements": [
+              {
+                "uuid": "6d30cf2f-bb3a-4f55-ae9f-d931d2c0eea4",
+                "control-id": "sc-28",
+                "description": "AES-256 server-side encryption is configured for the primary S3 bucket.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "implemented"
+                  },
+                  {
+                    "name": "terraform-resource",
+                    "value": "aws_s3_bucket_server_side_encryption_configuration.primary"
+                  }
+                ],
+                "links": [
+                  {
+                    "rel": "evidence",
+                    "href": "s3://cgep-lab-grc-evidence-vault-b0851804/runs/47700228102/evidence-47700228102-235e2fe2f68204652a81832c97e9610c49166324.tar.gz",
+                    "text": "Signed Lab 4.4 evidence bundle."
+                  }
+                ]
+              },
+              {
+                "uuid": "ff9ce23e-e9a1-4a6b-adbd-c77526d37bdb",
+                "control-id": "ac-3",
+                "description": "Public access is restricted on the primary S3 bucket through all four S3 public access block settings.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "implemented"
+                  },
+                  {
+                    "name": "terraform-resource",
+                    "value": "aws_s3_bucket_public_access_block.primary"
+                  }
+                ],
+                "links": [
+                  {
+                    "rel": "evidence",
+                    "href": "s3://cgep-lab-grc-evidence-vault-b0851804/runs/47700228102/evidence-47700228102-235e2fe2f68204652a81832c97e9610c49166324.tar.gz",
+                    "text": "Signed Lab 4.4 evidence bundle."
+                  }
+                ]
+              },
+              {
+                "uuid": "7258fdd8-358a-4756-9e5d-8d877ad578b9",
+                "control-id": "au-3",
+                "description": "S3 server access logging is configured on the primary bucket and delivered to a dedicated logging bucket.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "implemented"
+                  },
+                  {
+                    "name": "terraform-resource",
+                    "value": "aws_s3_bucket_logging.primary"
+                  }
+                ],
+                "links": [
+                  {
+                    "rel": "evidence",
+                    "href": "s3://cgep-lab-grc-evidence-vault-b0851804/runs/47700228102/evidence-47700228102-235e2fe2f68204652a81832c97e9610c49166324.tar.gz",
+                    "text": "Signed Lab 4.4 evidence bundle."
+                  }
+                ]
+              },
+              {
+                "uuid": "3cba1c53-5f9a-451f-9309-09657abf6795",
+                "control-id": "cm-6",
+                "description": "The module applies required compliance tags through provider default_tags and enables versioning on the primary S3 bucket.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "implemented"
+                  },
+                  {
+                    "name": "terraform-resource",
+                    "value": "provider.aws.default_tags"
+                  },
+                  {
+                    "name": "terraform-resource",
+                    "value": "aws_s3_bucket_versioning.primary"
+                  }
+                ],
+                "links": [
+                  {
+                    "rel": "evidence",
+                    "href": "s3://cgep-lab-grc-evidence-vault-b0851804/runs/47700228102/evidence-47700228102-235e2fe2f68204652a81832c97e9610c49166324.tar.gz",
+                    "text": "Signed Lab 4.4 evidence bundle."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

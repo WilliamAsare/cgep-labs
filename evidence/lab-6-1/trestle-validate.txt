@@ -1,0 +1,23 @@
+Lab 6.1: Introduction to OSCAL
+
+Trestle version: v5.2.1
+OSCAL version: 1.2.1
+
+Artifacts created:
+- Component definition: compliant-s3
+- Profile: cge-p-minimum
+- Resolved catalog: cge-p-minimum-resolved
+
+Validation results:
+- Component definition validation: PASSED
+- Profile validation: PASSED
+- Profile resolution: COMPLETED
+- Resolved catalog control verification: PASSED
+
+NIST SP 800-53 Rev. 5 controls verified:
+- AC-3: Access Enforcement
+- AU-3: Content of Audit Records
+- CM-6: Configuration Settings
+- SC-28: Protection of Information at Rest
+
+Resolved controls verified: 4/4

@@ -13,3 +13,4 @@ crash.log
 # Keep only the AWS baseline provider lock file
 .terraform.lock.hcl
 !terraform/baselines/aws/.terraform.lock.hcl
+.trestle-work/
